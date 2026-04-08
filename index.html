@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Happy Birthday!</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&family=Pacifico&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #ffedf2;
+            --primary: #ff6b81;
+            --text: #4a4a4a;
+            --envelope-color: #f39c12;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden; /* Prevent scroll during animations */
+            text-align: center;
+            height: 100vh;
+        }
+
+        .section {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            animation: fadeIn 0.8s ease-in-out;
+            position: relative;
+        }
+
+        .active { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* --- Decor Elements --- */
+        .zigzag {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 20px;
+            background: linear-gradient(135deg, var(--primary) 25%, transparent 25%), 
+                        linear-gradient(225deg, var(--primary) 25%, transparent 25%);
+            background-size: 40px 40px;
+            display: none;
+            z-index: 10;
+        }
+
+        .floating-balloon {
+            position: absolute;
+            bottom: -100px;
+            width: 40px;
+            height: 50px;
+            background: var(--primary);
+            border-radius: 50%;
+            opacity: 0.6;
+            animation: floatUp 6s linear infinite;
+        }
+
+        @keyframes floatUp {
+            to { transform: translateY(-110vh) translateX(50px); }
+        }
+
+        /* --- Polaroid Gallery --- */
+        .gallery {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            max-width: 900px;
+            margin-bottom: 30px;
+        }
+        .polaroid {
+            background: white;
+            padding: 10px 10px 30px 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            transform: rotate(var(--r));
+            width: 150px;
+        }
+        .polaroid img { width: 100%; height: 150px; object-fit: cover; }
+        .polaroid p { font-family: 'Pacifico', cursive; margin-top: 10px; font-size: 0.8rem; }
+
+        /* --- Envelope --- */
+        .envelope-wrapper {
+            position: relative;
+            width: 280px; height: 180px;
+            background: var(--envelope-color);
+            margin: 20px auto;
+            cursor: pointer;
+            border-radius: 0 0 5px 5px;
+        }
+        .envelope-wrapper::before {
+            content: "";
+            position: absolute; top: 0; left: 0;
+            border-left: 140px solid transparent; border-right: 140px solid transparent;
+            border-top: 100px solid #e67e22;
+            transform-origin: top; transition: transform 0.5s 0.3s;
+            z-index: 3;
+        }
+        .letter {
+            position: absolute; top: 10px; left: 10px;
+            width: 260px; height: 160px;
+            background: white; z-index: 2;
+            transition: transform 0.5s; padding: 20px;
+            box-sizing: border-box; text-align: left; font-size: 0.8rem;
+        }
+        .envelope-wrapper.open::before { transform: rotateX(180deg); z-index: 1; }
+        .envelope-wrapper.open .letter { transform: translateY(-120px); height: auto; min-height: 250px; z-index: 4; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .full-letter-content { display: none; line-height: 1.4; color: #333; }
+        .envelope-wrapper.open .full-letter-content { display: block; }
+
+        /* --- Running Balloons --- */
+        .balloon-game-area {
+            width: 100%; height: 60vh;
+            position: relative;
+            overflow: hidden;
+        }
+        .balloon {
+            width: 70px; height: 90px;
+            background: var(--color);
+            border-radius: 50%;
+            cursor: pointer;
+            position: absolute;
+            transition: left 0.3s ease-out, top 0.3s ease-out;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .balloon::after {
+            content: ""; position: absolute; bottom: -8px;
+            border-left: 5px solid transparent; border-right: 5px solid transparent;
+            border-bottom: 8px solid var(--color);
+        }
+        .popped { display: none; }
+        .reveal-word {
+            font-family: 'Pacifico', cursive;
+            font-size: 1.5rem; color: var(--primary);
+            margin-top: 10px; visibility: hidden;
+        }
+        .final-pos { transition: all 1s ease-in-out !important; }
+
+        .btn {
+            background: var(--primary);
+            color: white; border: none;
+            padding: 15px 35px; border-radius: 50px;
+            font-size: 1.1rem; cursor: pointer;
+            margin-top: 25px; font-weight: bold;
+            z-index: 20;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="zigzag" id="zigzag"></div>
+
+    <!-- 1: INTRO & DECORATE -->
+    <div id="step1" class="section active">
+        <h1 style="font-family: 'Pacifico'; color: var(--primary);">Happy Birthday! 🎈</h1>
+        <p>Before we start, let's set the mood.</p>
+        <button class="btn" onclick="decorate()">Decorate! ✨</button>
+    </div>
+
+    <!-- 2: CAKE & TIMER -->
+    <div id="step2" class="section">
+        <h2 id="timer-title">Wait for the perfect moment...</h2>
+        <div id="countdown" style="font-size: 3rem; font-weight: bold; color: var(--primary); margin: 20px;">3</div>
+        
+        <div id="cake-container" style="display: none;">
+            <div style="position: relative; width: 150px; height: 100px; background: #f9d76e; border-radius: 10px 10px 0 0; margin: 30px auto;">
+                <div style="position: absolute; width: 10px; height: 40px; background: #ff6b81; top: -40px; left: 70px;">
+                    <div id="flame" onclick="blowOut()" style="width: 15px; height: 25px; background: orange; border-radius: 50%; position: absolute; top: -25px; left: -2px; cursor: pointer; box-shadow: 0 0 15px orange;"></div>
+                </div>
+            </div>
+            <p>Okay, NOW blow out the candle!</p>
+        </div>
+        <button class="btn" id="cake-next" style="display: none;" onclick="showSection(3)">Next ✨</button>
+    </div>
+
+    <!-- 3: MEMORIES -->
+    <div id="step3" class="section">
+        <h2 style="font-family: 'Pacifico'; color: var(--primary);">Our Best Moments ❤️</h2>
+        <div class="gallery">
+            <div class="polaroid" style="--r: -2deg;"><img src="WhatsApp Image 2026-04-08 at 23.25.10.jpeg" alt="1"><p>Be</p></div>
+            <div class="polaroid" style="--r: 3deg;"><img src="WhatsApp Image 2026-04-08 at 23.25.11 (1).jpeg" alt="2"><p>Mine</p></div>
+            <div class="polaroid" style="--r: -1deg;"><img src="WhatsApp Image 2026-04-08 at 23.25.11.jpeg" alt="3"><p>Forever</p></div>
+        </div>
+        <button class="btn" onclick="showSection(4)">Wait, there's more...</button>
+    </div>
+
+    <!-- 4: LETTER -->
+    <div id="step4" class="section">
+        <h2 style="font-family: 'Pacifico';">A Letter for You</h2>
+        <div class="envelope-wrapper" id="envelope" onclick="this.classList.toggle('open')">
+            <div class="letter">
+                <div class="full-letter-content">
+                    <strong>To My Favorite Person,</strong><br><br>
+                    I know life gets busy and we’re both constantly chasing our next big goals, but I wanted to take a second to tell you how much I appreciate having you by my side. Whether we’re dreaming about the future or just navigating the chaos of the present, everything feels more manageable and exciting because of you. Your support means the world to me, and I’m so proud of the person you are and everything you're working toward. I love you more than words can say.<br><br>
+                    Happy Birthday, Love!
+                </div>
+            </div>
+        </div>
+        <button class="btn" style="margin-top:160px" onclick="initBalloonGame()">Try to catch these! 🎈</button>
+    </div>
+
+    <!-- 5: RUNNING BALLOONS -->
+    <div id="step5" class="section">
+        <h2 style="font-family: 'Pacifico';">Pop them... if you can!</h2>
+        <div class="balloon-game-area" id="game-area">
+            <div class="balloon" id="b1" style="--color: #ff6b6b;" onmouseover="runAway(this)"></div>
+            <div class="balloon" id="b2" style="--color: #4ecdc4;" onmouseover="runAway(this)"></div>
+            <div class="balloon" id="b3" style="--color: #ffe66d;" onmouseover="runAway(this)"></div>
+            <div class="balloon" id="b4" style="--color: #ff9ff3;" onmouseover="runAway(this)"></div>
+        </div>
+        <div id="word-display" style="display: flex; gap: 15px; height: 50px;">
+            <div id="word1" class="reveal-word">You</div>
+            <div id="word2" class="reveal-word">are</div>
+            <div id="word3" class="reveal-word">my</div>
+            <div id="word4" class="reveal-word">cutie</div>
+        </div>
+        <button id="after-balloon" class="btn" style="visibility: hidden;" onclick="showSection(6)">One last thing... 🎁</button>
+    </div>
+
+    <!-- 6: FINAL GIFT -->
+    <div id="step6" class="section">
+        <h2 style="font-family: 'Pacifico';">A small gift for you...</h2>
+        <div id="gift-closed" style="cursor: pointer; font-size: 5rem;" onclick="openGift()">🎁</div>
+        <div id="gift-open" style="display: none; font-size: 5rem;">💖</div>
+        <button class="btn" id="open-btn" onclick="openGift()">Open Me!</button>
+        <p id="final-msg" style="display: none; margin-top: 20px; font-weight: bold;">I LOVE YOU!</p>
+    </div>
+
+    <script>
+        function decorate() {
+            document.getElementById('zigzag').style.display = 'block';
+            for(let i=0; i<15; i++) {
+                let b = document.createElement('div');
+                b.className = 'floating-balloon';
+                b.style.left = Math.random() * 100 + "vw";
+                b.style.backgroundColor = ['#ff6b81','#4ecdc4','#ffe66d','#ff9ff3'][Math.floor(Math.random()*4)];
+                b.style.animationDelay = Math.random() * 5 + "s";
+                document.body.appendChild(b);
+            }
+            setTimeout(() => { showSection(2); startTimer(); }, 1000);
+        }
+
+        function startTimer() {
+            let count = 3;
+            let timer = setInterval(() => {
+                count--;
+                if(count > 0) document.getElementById('countdown').innerText = count;
+                else {
+                    clearInterval(timer);
+                    document.getElementById('countdown').style.display = 'none';
+                    document.getElementById('timer-title').style.display = 'none';
+                    document.getElementById('cake-container').style.display = 'block';
+                }
+            }, 1000);
+        }
+
+        function blowOut() {
+            document.getElementById('flame').style.display = 'none';
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            document.getElementById('cake-next').style.display = 'inline-block';
+        }
+
+        // Balloon Game Logic
+        let gameActive = true;
+        let popped = 0;
+
+        function initBalloonGame() {
+            showSection(5);
+            gameActive = true;
+            popped = 0;
+            // Set random initial positions
+            ['b1','b2','b3','b4'].forEach(id => {
+                let el = document.getElementById(id);
+                el.style.left = Math.random() * 70 + 10 + "%";
+                el.style.top = Math.random() * 60 + 10 + "%";
+            });
+            // Stop them from running after 5 seconds
+            setTimeout(stopBalloons, 5000);
+        }
+
+        function runAway(el) {
+            if(!gameActive) return;
+            el.style.left = Math.random() * 80 + "%";
+            el.style.top = Math.random() * 70 + "%";
+        }
+
+        function stopBalloons() {
+            gameActive = false;
+            const area = document.getElementById('game-area').getBoundingClientRect();
+            const centerX = area.width / 2;
+            const centerY = area.height / 2;
+
+            ['b1','b2','b3','b4'].forEach((id, i) => {
+                let el = document.getElementById(id);
+                el.classList.add('final-pos');
+                el.style.left = (centerX - 160 + (i * 85)) + "px";
+                el.style.top = centerY - 45 + "px";
+                el.onmouseover = null;
+                el.onclick = () => {
+                    el.classList.add('popped');
+                    document.getElementById('word' + (i+1)).style.visibility = 'visible';
+                    popped++;
+                    if(popped === 4) document.getElementById('after-balloon').style.visibility = 'visible';
+                };
+            });
+        }
+
+        function openGift() {
+            document.getElementById('gift-closed').style.display = 'none';
+            document.getElementById('open-btn').style.display = 'none';
+            document.getElementById('gift-open').style.display = 'block';
+            document.getElementById('final-msg').style.display = 'block';
+            
+            const duration = 10 * 1000;
+            const end = Date.now() + duration;
+
+            (function frame() {
+              confetti({
+                particleCount: 3,
+                angle: 60,
+                spread: 55,
+                origin: { x: 0 },
+                colors: ['#FFB6C1', '#FF69B4', '#FF1493'],
+                shapes: ['heart']
+              });
+              confetti({
+                particleCount: 3,
+                angle: 120,
+                spread: 55,
+                origin: { x: 1 },
+                colors: ['#FFB6C1', '#FF69B4', '#FF1493'],
+                shapes: ['heart']
+              });
+
+              if (Date.now() < end) {
+                requestAnimationFrame(frame);
+              }
+            }());
+        }
+
+        function showSection(num) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + num).classList.add('active');
+        }
+    </script>
+</body>
+</html>
